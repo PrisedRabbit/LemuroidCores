@@ -31,6 +31,12 @@ core_sources = {
     "snes9x": "snes9x2010",
 }
 
+extra_core_artifacts = {
+    "snes9x": [
+        ("snes9x2005", "libsnes9x2005_libretro_android.so"),
+    ],
+}
+
 delivery_install = "<dist:install-time/>"
 
 delivery_on_demand = """
@@ -89,12 +95,22 @@ def write_file(chunks, content):
     gradle_file.write(content)
     gradle_file.close()
 
+def install_core_binary(core_folder, arch, source_core_name, output_so_name):
+    core = source_core_name + "_libretro_android.so.zip"
+    extracted_so_name = source_core_name + "_libretro_android.so"
+
+    ! wget https://buildbot.libretro.com/nightly/android/latest/$arch/$core -P $core_folder/src/main/jniLibs/$arch
+    ! unzip $core_folder/src/main/jniLibs/$arch/$core -d $core_folder/src/main/jniLibs/$arch
+    ! rm $core_folder/src/main/jniLibs/$arch/$core
+    ! mv $core_folder/src/main/jniLibs/$arch/$extracted_so_name $core_folder/src/main/jniLibs/$arch/$output_so_name
+    ! rm -f bundled-cores/src/main/jniLibs/$arch/$output_so_name
+    ! ln -s ../../../../../$core_folder/src/main/jniLibs/$arch/$output_so_name bundled-cores/src/main/jniLibs/$arch/$output_so_name
+
 for core_name in cores:
     #! rm -r $core_folder
     source_core_name = core_sources.get(core_name, core_name)
-    core = source_core_name + "_libretro_android.so.zip"
-    so_name = core_name + "_libretro_android.so"
     core_folder = "lemuroid_core_" + core_name
+    primary_so_name = "lib" + core_name + "_libretro_android.so"
 
     install_time = delivery_on_demand
 
@@ -102,9 +118,7 @@ for core_name in cores:
     write_file([core_folder, "src", "main", "AndroidManifest.xml"], manifest_content % (core_name, core_name, install_time))
 
     for arch in archs:
-        ! wget https://buildbot.libretro.com/nightly/android/latest/$arch/$core -P $core_folder/src/main/jniLibs/$arch
-        ! unzip $core_folder/src/main/jniLibs/$arch/$core -d $core_folder/src/main/jniLibs/$arch
-        ! rm $core_folder/src/main/jniLibs/$arch/$core
-        ! mv $core_folder/src/main/jniLibs/$arch/$so_name $core_folder/src/main/jniLibs/$arch/lib$so_name
-        ! rm -f bundled-cores/src/main/jniLibs/$arch/lib$so_name
-        ! ln -s ../../../../../$core_folder/src/main/jniLibs/$arch/lib$so_name bundled-cores/src/main/jniLibs/$arch/lib$so_name
+        install_core_binary(core_folder, arch, source_core_name, primary_so_name)
+
+        for extra_source_core_name, extra_output_so_name in extra_core_artifacts.get(core_name, []):
+            install_core_binary(core_folder, arch, extra_source_core_name, extra_output_so_name)
