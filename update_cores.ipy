@@ -31,12 +31,6 @@ core_sources = {
     "snes9x": "snes9x2010",
 }
 
-extra_core_artifacts = {
-    "snes9x": [
-        ("snes9x2005", "libsnes9x2005_libretro_android.so"),
-    ],
-}
-
 delivery_install = "<dist:install-time/>"
 
 delivery_on_demand = """
@@ -119,6 +113,3 @@ for core_name in cores:
 
     for arch in archs:
         install_core_binary(core_folder, arch, source_core_name, primary_so_name)
-
-        for extra_source_core_name, extra_output_so_name in extra_core_artifacts.get(core_name, []):
-            install_core_binary(core_folder, arch, extra_source_core_name, extra_output_so_name)
